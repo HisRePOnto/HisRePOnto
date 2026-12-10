@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>研究プロセス探索</title>
+<meta name="claude:search" content="HisRePOntoで記述した歴史研究の過程を、ネットワーク図で探索するページ。問題化から収集、編集、解釈、抽出、統合、叙述までを左から右に並べ、要素を選ぶと根拠や派生先をたどれ、公開されているスクリプト、データ、図を開ける。論証だけの表示、検索、Turtleファイルの読み込みに対応。RDFグラフビューア、来歴（provenance）エクスプローラー。">
+<style>
+/* VOICE work: a research instrument for a historian
+   IDEA an excavation section drawing turned sideways: each research stage is a layer, finds sit in their layer
+   PICTURE the whole process network, filling the window; selecting a find lights its lineage
+   COLOUR white ground, ink activities, blue material, ochre knowledge, green description, crimson questions
+   TYPE the reader's own Japanese sans (no external fonts), contrast by weight
+   LAYOUT laptop: network left, reading panel right; phone: title, network, panel */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);--ink:light-dark(#16181c,#eceef1);--mut:light-dark(#595f69,#a7adb7);--line:light-dark(#d5d8dd,#383c43);--band:light-dark(#f3f4f5,#1d2024);--src:light-dark(#2a62d6,#4f86f0);--kn:light-dark(#b97a00,#c4951a);--de:light-dark(#0c8a74,#12937c);--qu:light-dark(#cf3327,#dc3f5c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP","Noto Sans CJK JP",sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--src);outline-offset:2px}
+.app{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 380px;height:100%}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:24px;line-height:1.2;font-weight:700;margin:0 auto 0 0}
+h2{font-size:18px;line-height:1.5;margin:0 0 8px}
+h3{font-size:14px;margin:22px 0 6px;font-weight:700}
+p{margin:0 0 10px}
+.notice{flex-basis:100%;margin:0;font-size:13px}
+.ctl{height:44px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 12px;font-size:16px;max-width:100%}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{height:42px;border:0;background:none;padding:0 14px;white-space:nowrap}
+.seg button:hover{background:var(--band)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.file{display:inline-flex;align-items:center;cursor:pointer;position:relative;font-size:15px}
+.file:hover{background:var(--band)}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.file:focus-within{outline:2px solid var(--src);outline-offset:2px}
+.stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.bar{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:8px 20px}
+.bar label.ck{display:inline-flex;align-items:center;gap:6px;min-height:44px;white-space:nowrap;cursor:pointer}
+.bar input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
+.find{position:relative;flex:1 1 200px;max-width:320px}
+.find input{width:100%}
+.hits{position:absolute;z-index:5;top:48px;left:0;width:min(420px,88vw);max-height:320px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:4px;box-shadow:0 4px 14px #0003;padding:4px}
+.fig{position:relative;min-height:300px;overflow:hidden}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.fig svg.drag{cursor:grabbing}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;background:var(--bg)}
+.zoom button{min-width:44px}
+.tip{position:absolute;z-index:4;pointer-events:none;width:max-content;max-width:min(300px,80%);background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:4px;font-size:13px;line-height:1.5}
+.tip b{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 20px 12px;font-size:13px;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+aside{border-left:1px solid var(--line);overflow:auto;padding:18px 20px 40px}
+.kind{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mut);margin-bottom:6px}
+.kind svg,.it svg,.legend svg{flex:none}
+.it{display:flex;gap:8px;width:100%;text-align:start;border:0;background:none;padding:7px 6px;border-radius:4px;line-height:1.5;font-size:14px}
+.it svg{margin-top:3px}
+.it:hover{background:var(--band)}
+.row{display:flex;align-items:flex-start}
+.row .it{flex:1}
+.go{flex:none;display:grid;place-items:center;width:40px;height:36px;border-radius:4px;text-decoration:none;font-size:17px}
+.go:hover,.lk:hover{background:var(--band)}
+.lk{display:flex;flex-wrap:wrap;gap:0 10px;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:4px;text-decoration:none;font-size:14px}
+.lk span{color:var(--mut);overflow-wrap:anywhere}
+.lk.un{border-style:dashed;margin-bottom:2px}
+.lk.un b{color:var(--mut)}
+.note{font-size:13px;color:var(--mut)}
+.qa{border-top:1px solid var(--line);padding:8px 0}
+.qa>.row:first-child .it{font-weight:700}
+.why{margin:0 0 4px 30px;font-size:13px;color:var(--mut)}
+.rel{font-size:13px;font-weight:700;margin:8px 0 0 6px}
+dl{margin:0;font-size:13px}
+dt{color:var(--mut);margin-top:8px;overflow-wrap:anywhere}
+dd{margin:0;overflow-wrap:anywhere}
+a{color:var(--src)}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:700}
+summary::before{content:"＋";margin-inline-end:6px}
+details[open]>summary::before{content:"−"}
+.back{border:1px solid var(--line);background:none;border-radius:4px;min-height:40px;padding:0 12px;margin-bottom:14px}
+.back:hover{background:var(--band)}
+.err{color:var(--qu);font-weight:500}
+svg text{font-size:13px;fill:var(--ink)}
+svg .lb{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .hd{font-weight:700;font-size:14px;cursor:pointer}
+svg .n{cursor:pointer}
+svg .e{fill:none;stroke:var(--mut)}
+[hidden]{display:none!important}
+@media(max-width:899px){
+html,body{height:auto}
+.app{display:block;height:auto}
+header,.bar,.legend{padding-inline:16px}
+.fig{height:min(62svh,560px)}
+aside{border-left:0;border-top:1px solid var(--line);padding-inline:16px}
+}
+@media(max-width:600px){h1{flex-basis:100%}header{gap:8px}.find{max-width:none;flex-basis:100%}.seg button{padding:0 11px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>研究プロセス探索</h1>
+<select class="ctl" id="ds" aria-label="データ"></select>
+<label class="ctl file">Turtleを開く<input type="file" id="file" accept=".ttl,text/turtle" aria-label="Turtleファイルを開く"></label>
+<div class="seg" id="view" role="group" aria-label="表示"><button data-v="all" aria-pressed="true">全体</button><button data-v="arg" aria-pressed="false">論証</button></div>
+<p class="notice" id="notice" hidden></p>
+</header>
+<main class="stage">
+<div class="bar">
+<div class="find"><input class="ctl" id="q" type="search" placeholder="語句で検索" aria-label="語句で検索" autocomplete="off"><div class="hits" id="hits" hidden></div></div>
+<div class="seg" id="dir" role="group" aria-label="たどる方向"><button data-d="up" aria-pressed="false">根拠へ</button><button data-d="both" aria-pressed="true">両方向</button><button data-d="down" aria-pressed="false">派生先へ</button></div>
+<label class="ck" data-all><input type="checkbox" id="tools" checked>スクリプト</label>
+<label class="ck" data-all><input type="checkbox" id="who">担当者・ソフトウェア</label>
+</div>
+<div class="fig" id="fig"><svg id="s" role="img" aria-label="研究プロセスのネットワーク図。同じ内容は右または下のパネルの一覧からもたどれます。"></svg>
+<div class="tip" id="tip" hidden></div>
+<div class="zoom seg"><button id="zo" aria-label="縮小">−</button><button id="zi" aria-label="拡大">＋</button><button id="zf">全体を表示</button></div></div>
+<div class="legend" id="legend"></div>
+</main>
+<aside id="panel" aria-live="polite"><p>データを読み込んでいます。</p></aside>
+</div>
+<script type="text/turtle" data-t="碑文データの計量分析（sample2）">
+@prefix : <http://www.example.com/inscriptions-as-data#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix hisrepo: <https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix schema: <http://schema.org/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+# 以下の論文の研究過程を、論文本文と公開スクリプトに基づいて記述したサンプル。
+# Heřmánková, P., Kaše, V., & Sobotková, A. (2021). Inscriptions as data: digital epigraphy
+# in macro-historical perspective. Journal of Digital History, 1(1).
+# https://doi.org/10.1515/JDH-2021-1004
+# 「§」は根拠とした論文の節、「Fig.」は図を示す。
+
+#################################################################
+#    About this description
+#################################################################
+
+<https://github.com/HisRePOnto/HisRePOnto/blob/main/sample2.ttl> a prov:Bundle, schema:CreativeWork ;
+    schema:name "「Inscriptions as data」の研究過程の記述（HisRePOntoのサンプル）" ;
+    schema:description "公開された論文とスクリプトに基づき、その研究過程をHisRePOntoで記述した非公式の解釈です。問い、歴史的知識、歴史記述、論理関係の区分と文言は、論文の内容を日本語で要約・再構成したもので、論文の著者による確認を経ていません。" ;
+    schema:isBasedOn <https://doi.org/10.1515/JDH-2021-1004> ;
+    schema:creditText "Heřmánková, P., Kaše, V., & Sobotková, A. (2021). Inscriptions as data: digital epigraphy in macro-historical perspective. Journal of Digital History, 1(1). https://doi.org/10.1515/JDH-2021-1004 (CC BY 4.0)" .
+
+#################################################################
+#    Agents
+#################################################################
+
+:p0001 a prov:Person ;
+    schema:name "Petra Heřmánková" ;
+    schema:affiliation "Aarhus University" ;
+    schema:sameAs <https://orcid.org/0000-0002-6349-0540> .
+
+:p0002 a prov:Person ;
+    schema:name "Vojtěch Kaše" ;
+    schema:affiliation "Aarhus University" ;
+    schema:sameAs <https://orcid.org/0000-0002-6601-1605> .
+
+:p0003 a prov:Person ;
+    schema:name "Adéla Sobotková" ;
+    schema:affiliation "Aarhus University" ;
+    schema:sameAs <https://orcid.org/0000-0002-4541-3963> .
+
+:sw0001 a prov:SoftwareAgent ;
+    schema:name "Lat Epig" ;
+    schema:softwareVersion "1.0" ;
+    schema:url <https://github.com/mqAncientHistory/Lat-Epig> .
+
+:sw0002 a prov:SoftwareAgent ;
+    schema:name "tempun" ;
+    schema:url <https://pypi.org/project/tempun/> .
+
+#################################################################
+#    Sources
+#################################################################
+
+# 先行研究
+:s0001 a hisrepo:SecondarySource ;
+    rdfs:label "MacMullen, R. (1982). The Epigraphic Habit in the Roman Empire. The American Journal of Philology, 103(3)." ;
+    schema:sameAs <https://doi.org/10.2307/294470> .
+
+:s0002 a hisrepo:SecondarySource ;
+    rdfs:label "Meyer, E. A. (1990). Explaining the Epigraphic Habit in the Roman Empire: The Evidence of Epitaphs. Journal of Roman Studies, 80, 74-96." ;
+    schema:sameAs <https://doi.org/10.2307/300281> .
+
+:s0003 a hisrepo:SecondarySource ;
+    rdfs:label "Woolf, G. (1996). Monumental Writing and the Expansion of Roman Society in the Early Empire. Journal of Roman Studies, 86, 22-39." ;
+    schema:sameAs <https://doi.org/10.2307/300421> .
+
+:s0004 a hisrepo:SecondarySource ;
+    rdfs:label "Crema, E. R. (2012). Modelling Temporal Uncertainty in Archaeological Analysis. Journal of Archaeological Method and Theory, 19(3), 440-461." ;
+    schema:sameAs <https://doi.org/10.1007/s10816-011-9122-3> .
+
+# 碑文データベース（一次史料を集成したものだが、本研究では分析対象そのものでもあるため、上位クラスのSourceとする）
+:s0005 a hisrepo:Source ;
+    rdfs:label "Epigraphic Database Heidelberg (EDH)" ;
+    schema:url <https://edh-www.adw.uni-heidelberg.de/> .
+
+:s0006 a hisrepo:Source ;
+    rdfs:label "Epigraphik-Datenbank Clauss-Slaby (EDCS)" ;
+    schema:url <http://www.manfredclauss.de/> .
+
+# ローマ帝国の領域データ（Fig. 3で使用）
+:s0007 a hisrepo:Source ;
+    rdfs:label "pleiades-regions-magis-pelagios.geojson" ;
+    schema:url <https://raw.githubusercontent.com/pelagios/magis-pleiades-regions/main/pleiades-regions-magis-pelagios.geojson> .
+
+#################################################################
+#    Scripts
+#################################################################
+
+# schema:urlは論文のデータセット（2021年版）に対応する版、rdfs:seeAlsoは論文が参照する最新版を指す
+:sc0001 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_0_py_EXTRACTING-GEOGRAPHIES.ipynb" ;
+    schema:description "EDHの地理情報の取得" ;
+    schema:programmingLanguage "Python" ;
+    schema:version "v.1.0.scripts" ;
+    schema:url <https://github.com/sdam-au/EDH_ETL/blob/v.1.0.scripts/scripts/1_0_py_EXTRACTING-GEOGRAPHIES.ipynb> ;
+    schema:archivedAt <https://doi.org/10.5281/zenodo.6478243> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDH_ETL/blob/master/scripts/1_0_py_EXTRACTING-GEOGRAPHIES.ipynb> .
+
+:sc0002 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_1_py_EXTRACTION_edh-inscriptions-from-web-api.ipynb" ;
+    schema:description "EDHのAPIからの碑文属性の取得" ;
+    schema:programmingLanguage "Python" ;
+    schema:version "v.1.0.scripts" ;
+    schema:url <https://github.com/sdam-au/EDH_ETL/blob/v.1.0.scripts/scripts/1_1_py_EXTRACTION_edh-inscriptions-from-web-api.ipynb> ;
+    schema:archivedAt <https://doi.org/10.5281/zenodo.6478243> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDH_ETL/blob/master/scripts/1_1_py_EXTRACTION_edh-inscriptions-from-web-api.ipynb> .
+
+:sc0003 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_2_py_EXTRACTION_edh-xml_files.ipynb" ;
+    schema:description "EDHのEpiDoc XMLからの追加情報の取得" ;
+    schema:programmingLanguage "Python" ;
+    schema:version "v.1.0.scripts" ;
+    schema:url <https://github.com/sdam-au/EDH_ETL/blob/v.1.0.scripts/scripts/1_2_py_EXTRACTION_edh-xml_files.ipynb> ;
+    schema:archivedAt <https://doi.org/10.5281/zenodo.6478243> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDH_ETL/blob/master/scripts/1_2_py_EXTRACTION_edh-xml_files.ipynb> .
+
+:sc0004 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_3_py_MERGING_API_GEO_and_XML.ipynb" ;
+    schema:description "EDHの3種のデータの統合" ;
+    schema:programmingLanguage "Python" ;
+    schema:version "v.1.0.scripts" ;
+    schema:url <https://github.com/sdam-au/EDH_ETL/blob/v.1.0.scripts/scripts/1_3_py_MERGING_API_GEO_and_XML.ipynb> ;
+    schema:archivedAt <https://doi.org/10.5281/zenodo.6478243> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDH_ETL/blob/master/scripts/1_3_py_MERGING_API_GEO_and_XML.ipynb> .
+
+:sc0005 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_4_r_DATASET_ATTRIBUTES_CLEANING.Rmd" ;
+    schema:description "EDHの属性の整形" ;
+    schema:programmingLanguage "R" ;
+    schema:version "v.1.0.scripts" ;
+    schema:url <https://github.com/sdam-au/EDH_ETL/blob/v.1.0.scripts/scripts/1_4_r_DATASET_ATTRIBUTES_CLEANING.Rmd> ;
+    schema:archivedAt <https://doi.org/10.5281/zenodo.6478243> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDH_ETL/blob/master/scripts/1_4_r_DATASET_ATTRIBUTES_CLEANING.Rmd> .
+
+:sc0006 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_5_r_TEXT_INSCRIPTION_CLEANING.Rmd" ;
+    schema:description "EDHの碑文テキストの整形" ;
+    schema:programmingLanguage "R" ;
+    schema:version "v.1.0.scripts" ;
+    schema:url <https://github.com/sdam-au/EDH_ETL/blob/v.1.0.scripts/scripts/1_5_r_TEXT_INSCRIPTION_CLEANING.Rmd> ;
+    schema:archivedAt <https://doi.org/10.5281/zenodo.6478243> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDH_ETL/blob/master/scripts/1_5_r_TEXT_INSCRIPTION_CLEANING.Rmd> .
+
+:sc0007 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_1_r_EDCS_merge_clean_attrs.Rmd" ;
+    schema:description "EDCSの統合と属性の整形" ;
+    schema:programmingLanguage "R" ;
+    schema:version "v1.0" ;
+    schema:url <https://github.com/sdam-au/EDCS_ETL/blob/v1.0/scripts/1_1_r_EDCS_merge_clean_attrs.Rmd> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDCS_ETL/blob/master/scripts/1_1_r_EDCS_merge_clean_attrs.Rmd> .
+
+:sc0008 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "1_2_r_EDCS_cleaning_text.Rmd" ;
+    schema:description "EDCSの碑文テキストの整形" ;
+    schema:programmingLanguage "R" ;
+    schema:version "v1.0" ;
+    schema:url <https://github.com/sdam-au/EDCS_ETL/blob/v1.0/scripts/1_2_r_EDCS_cleaning_text.Rmd> ;
+    rdfs:seeAlso <https://github.com/sdam-au/EDCS_ETL/blob/master/scripts/1_2_r_EDCS_cleaning_text.Rmd> .
+
+:sc0009 a prov:Entity, schema:SoftwareSourceCode ;
+    rdfs:label "skim-article.ipynb" ;
+    schema:description "論文本文と分析コードを兼ねるノートブック" ;
+    schema:programmingLanguage "Python" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/skim-article.ipynb> .
+
+#################################################################
+#    Problematizing
+#################################################################
+
+# §Epigraphic habit(s) 40 years later
+:pr0001 a hisrepo:Problematizing ;
+    schema:description "少数の地域・碑文類型に基づく従来の「碑文習慣（epigraphic habit）」論の再検討" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    hisrepo:citing :s0001, :s0002, :s0003 .
+
+:q0001 a hisrepo:Question ;
+    schema:description "2世紀末から3世紀初頭に頂点に達し、その後急減するという従来の碑文習慣の推移は、帝国規模の大規模データでも認められるのか？" ;
+    prov:wasGeneratedBy :pr0001 .
+
+:q0002 a hisrepo:Question ;
+    schema:description "碑文データベースごとの収録範囲や電子化状況の違いは分析結果にどう影響し、各データベースはどのような研究に適するのか？" ;
+    prov:wasGeneratedBy :pr0001 .
+
+# §Public and private; §Global or local?
+:pr0002 a hisrepo:Problematizing ;
+    schema:description "碑文の類型と地域という観点からの問いの細分化" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:wasInfluencedBy :q0001 ;
+    hisrepo:citing :s0001, :s0002, :s0003 .
+
+:q0003 a hisrepo:Question ;
+    schema:description "主に墓碑から導かれた碑文習慣の推移は、他の類型の碑文にも当てはまるのか？" ;
+    prov:wasGeneratedBy :pr0002 .
+
+:q0004 a hisrepo:Question ;
+    schema:description "碑文数の推移は各属州に共通するのか、それとも地域によって異なるのか？" ;
+    prov:wasGeneratedBy :pr0002 .
+
+#################################################################
+#    Collecting
+#################################################################
+
+# §Accessing EDH; §Working with open datasets
+:col0001 a hisrepo:Collecting ;
+    schema:description "EDHの公開APIおよびEpiDoc XMLファイルからの碑文データの収集" ;
+    prov:wasAssociatedWith :p0001, :p0002 ;
+    prov:used :q0001, :q0002, :s0005 ,
+        :sc0001 ,
+        :sc0002 ,
+        :sc0003 ;
+    hisrepo:appliedMethod "Web APIによるデータ取得", "EpiDoc XML/TEIの解析" ;
+    prov:startedAtTime "2020-09-22T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2020-09-22T23:59:59"^^xsd:dateTime ;
+    prov:atLocation <https://edh-www.adw.uni-heidelberg.de/data/api> .
+
+:c0001 a prov:Collection, schema:Dataset ;
+    rdfs:label "EDH_geo_dict_2020-09-15.json, EDH_onebyone_2020-09-14.json, edh_xml_data_2020-09-22.json" ;
+    schema:conditionsOfAccess "プロジェクトの非公開フォルダに保存されており、ファイルとしては公開されていない。元データはEDHのダウンロードページから取得できる" ;
+    rdfs:seeAlso <https://edh.ub.uni-heidelberg.de/data/download> ;
+    schema:description "EDHの未整形データ（地理情報、碑文属性、EpiDoc XML由来の追加情報。81,476件）" ;
+    prov:wasGeneratedBy :col0001 ;
+    prov:wasDerivedFrom :s0005 .
+
+# §Accessing EDCS; §When the resource was not built as open
+:col0002 a hisrepo:Collecting ;
+    schema:description "Lat Epigを用いた、EDCSのウェブ検索画面からの属州別の碑文データの収集" ;
+    prov:wasAssociatedWith :p0001, :sw0001 ;
+    prov:used :q0001, :q0002, :s0006 ;
+    hisrepo:appliedMethod "ウェブスクレイピング" ;
+    prov:startedAtTime "2020-12-09T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2020-12-09T23:59:59"^^xsd:dateTime ;
+    prov:atLocation <http://db.edcs.eu/epigr/epi.php?s_sprache=en> .
+
+:c0002 a prov:Collection, schema:Dataset ;
+    rdfs:label "2020_12_allProvinces（属州別TSVファイル、62点）" ;
+    schema:url <https://github.com/sdam-au/EDCS_ETL/tree/v1.0/data/2020_12_allProvinces> ;
+    schema:description "EDCSの未整形データ（属州別ファイル。論文本文によれば500,536件）" ;
+    prov:wasGeneratedBy :col0002 ;
+    prov:wasDerivedFrom :s0006 .
+
+#################################################################
+#    SourceEditing
+#################################################################
+
+# §Working with open datasets
+:se0001 a hisrepo:SourceEditing ;
+    schema:description "EDHのAPI・地理情報・XML由来データの統合" ;
+    prov:wasAssociatedWith :p0001, :p0002 ;
+    prov:used :c0001 ,
+        :sc0004 .
+
+:d0001 a prov:Entity, schema:Dataset ;
+    rdfs:label "EDH_merged_2020-09-22.json" ;
+    schema:distribution [
+        a schema:DataDownload ;
+        schema:encodingFormat "application/json" ;
+        schema:contentUrl <https://sciencedata.dk/public/b6b6afdb969d378b70929e86e58ad975/EDH_merged_2020-09-22.json> ;
+        schema:conditionsOfAccess "研究プロジェクトの公開フォルダに保存されたファイル。2026-12-10時点ではサーバーに接続できず、現在も公開されているかは未確認"
+    ] ;
+    schema:description "統合済みEDHデータ" ;
+    prov:wasGeneratedBy :se0001 ;
+    prov:wasDerivedFrom :c0001 .
+
+# §Attribute cleaning; §Regular Expressions
+:se0002 a hisrepo:SourceEditing ;
+    schema:description "EDHの属性の整形。碑文類型や出土地などの記述から不確実性の標識を分離し、別の属性として保持" ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :d0001 ,
+        :sc0005 ;
+    hisrepo:appliedMethod "正規表現による属性の正規化" .
+
+:d0002 a prov:Entity, schema:Dataset ;
+    rdfs:label "EDH_attrs_cleaned_2020-09-30.json" ;
+    schema:distribution [
+        a schema:DataDownload ;
+        schema:encodingFormat "application/json" ;
+        schema:contentUrl <https://sciencedata.dk/public/b6b6afdb969d378b70929e86e58ad975/EDH_attrs_cleaned_2020-09-30.json> ;
+        schema:conditionsOfAccess "研究プロジェクトの公開フォルダに保存されたファイル。2026-12-10時点ではサーバーに接続できず、現在も公開されているかは未確認"
+    ] ;
+    schema:description "属性整形済みEDHデータ" ;
+    prov:wasGeneratedBy :se0002 ;
+    prov:wasDerivedFrom :d0001 .
+
+# §Cleaning of epigraphic text
+:se0003 a hisrepo:SourceEditing ;
+    schema:description "EDHの碑文テキストからライデン記法などの校訂記号を除去し、保存版と解釈版のテキストを作成" ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :d0002 ,
+        :sc0006 ;
+    hisrepo:appliedMethod "正規表現による校訂記号の除去" .
+
+:d0003 a prov:Entity, schema:Dataset ;
+    schema:url <https://zenodo.org/records/4888168> ;
+    schema:distribution [
+        a schema:DataDownload ;
+        schema:encodingFormat "application/json" ;
+        schema:contentSize "246 MB" ;
+        schema:contentUrl <https://zenodo.org/records/4888168/files/EDH_text_cleaned_2021-01-21.json>
+    ] ;
+    rdfs:label "EDH_text_cleaned_2021-01-21.json" ;
+    schema:description "整形済みEDHデータセット（81,476件）" ;
+    schema:sameAs <https://doi.org/10.5281/zenodo.4888168> ;
+    prov:wasGeneratedBy :se0003 ;
+    prov:wasDerivedFrom :d0002 .
+
+# §Attribute cleaning
+:se0004 a hisrepo:SourceEditing ;
+    schema:description "EDCSの属州別ファイルの統合と属性の整形" ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :c0002 ,
+        :sc0007 ;
+    hisrepo:appliedMethod "正規表現による属性の正規化" .
+
+:d0004 a prov:Entity, schema:Dataset ;
+    rdfs:label "EDCS_merged_cleaned_attrs_2021-03-01.json" ;
+    schema:distribution [
+        a schema:DataDownload ;
+        schema:encodingFormat "application/json" ;
+        schema:contentUrl <https://sciencedata.dk/public/1f5f56d09903fe259c0906add8b3a55e/EDCS_merged_cleaned_attrs_2021-03-01.json> ;
+        schema:conditionsOfAccess "研究プロジェクトの公開フォルダに保存されたファイル。2026-12-10時点ではサーバーに接続できず、現在も公開されているかは未確認"
+    ] ;
+    schema:description "統合・属性整形済みEDCSデータ" ;
+    prov:wasGeneratedBy :se0004 ;
+    prov:wasDerivedFrom :c0002 .
+
+# §Cleaning of epigraphic text; §Residual cleaning of EDCS
+:se0005 a hisrepo:SourceEditing ;
+    schema:description "EDCSの碑文テキストから注記などの非碑文情報を分離し、校訂記号を除去" ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :d0004 ,
+        :sc0008 ;
+    hisrepo:appliedMethod "正規表現による校訂記号の除去" .
+
+:d0005 a prov:Entity, schema:Dataset ;
+    schema:url <https://zenodo.org/records/4888817> ;
+    schema:distribution [
+        a schema:DataDownload ;
+        schema:encodingFormat "application/json" ;
+        schema:contentSize "452 MB" ;
+        schema:contentUrl <https://zenodo.org/records/4888817/files/EDCS_text_cleaned_2021-03-01.json>
+    ] ;
+    rdfs:label "EDCS_text_cleaned_2021-03-01.json" ;
+    schema:description "整形済みEDCSデータセット（ノートブックの実行結果では500,618件）" ;
+    schema:sameAs <https://doi.org/10.5281/zenodo.4888817> ;
+    prov:wasGeneratedBy :se0005 ;
+    prov:wasDerivedFrom :d0004 .
+
+# §Accessing EDCS
+:se0006 a hisrepo:SourceEditing ;
+    schema:description "EDHへのリンクをもつレコードをEDCSから除外し、両データベース間の重複を削減" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :d0005 ,
+        :sc0009 ;
+    hisrepo:appliedMethod "EDHへのリンクに基づく重複除去" .
+
+:d0006 a prov:Entity, schema:Dataset ;
+    schema:conditionsOfAccess "ファイルとしては公開されていない。公開データとノートブック（skim-article.ipynb）から再生成できる" ;
+    rdfs:label "EDCSx" ;
+    schema:description "EDHとの重複を除いたEDCSデータセット（426,314件）" ;
+    prov:wasGeneratedBy :se0006 ;
+    prov:wasDerivedFrom :d0005 .
+
+#################################################################
+#    Interpreting (temporal modelling)
+#################################################################
+
+# §Reconciling heterogenous date ranges in inscriptions
+# 史料の編集でも知識の抽出でもない、年代の不確実性のモデル化であるため、上位クラスのInterpretingとする
+:i0001 a hisrepo:Interpreting ;
+    schema:description "年代をもつ各碑文に、その年代幅の中から一様分布に従う1,000個の年代を無作為に割り当て、年代の不確実性をモデル化" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003, :sw0002 ;
+    prov:used :d0003, :d0005, :d0006 ,
+        :sc0009 ;
+    hisrepo:citing :s0004 ;
+    hisrepo:appliedMethod "年代の不確実性の確率的モデル化" ;
+    hisrepo:appliedAlgorithm "モンテカルロ・シミュレーション（一様分布、1,000回）" .
+
+:d0007 a prov:Entity, schema:Dataset ;
+    rdfs:label "EDH_dated.json" ;
+    schema:conditionsOfAccess "ファイルとしては公開されていない。公開データとノートブック（skim-article.ipynb）から再生成できる" ;
+    schema:description "年代シミュレーション済みEDHデータ（59,788件）" ;
+    prov:wasGeneratedBy :i0001 ;
+    prov:wasDerivedFrom :d0003 .
+
+:d0008 a prov:Entity, schema:Dataset ;
+    rdfs:label "EDCS_dated.json" ;
+    schema:conditionsOfAccess "ファイルとしては公開されていない。公開データとノートブック（skim-article.ipynb）から再生成できる" ;
+    schema:description "年代シミュレーション済みEDCSデータ（164,452件）" ;
+    prov:wasGeneratedBy :i0001 ;
+    prov:wasDerivedFrom :d0005 .
+
+:d0009 a prov:Entity, schema:Dataset ;
+    rdfs:label "EDCSx_dated.json" ;
+    schema:conditionsOfAccess "ファイルとしては公開されていない。公開データとノートブック（skim-article.ipynb）から再生成できる" ;
+    schema:description "年代シミュレーション済みEDCSxデータ（106,382件）" ;
+    prov:wasGeneratedBy :i0001 ;
+    prov:wasDerivedFrom :d0006 .
+
+#################################################################
+#    Extracting
+#################################################################
+
+# §Quantifying the epigraphic habit; Fig. 1
+:e0001 a hisrepo:Extracting ;
+    schema:description "データセット全体の碑文数の時系列比較" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :d0007, :d0008, :d0009 ,
+        :sc0009 ;
+    hisrepo:appliedMethod "25年単位の時系列集計（前200年–後600年）" .
+
+:hk0001 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :d0007 ;
+    schema:description "EDHの碑文数は帝政初期から増加して後200年頃に頂点に達し、その後約1世紀にわたって減少し、後300年以降はごく少数にとどまる" .
+
+:hk0002 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :d0009 ;
+    schema:description "EDCSxの碑文数はアウグストゥス期に頂点に達した後、3世紀後半まで徐々に減少し、4世紀に再び増加する" .
+
+:hk0003 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :d0007, :d0008, :d0009 ;
+    schema:description "EDH、EDCS、EDCSxの碑文数は、それぞれ異なる長期的推移を示す" .
+
+:hk0004 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :d0007, :d0008, :d0009 ;
+    schema:description "いずれのデータセットでも、碑文数の急増はアウグストゥス期、アントニヌス朝期、セウェルス朝期などの共通の時期に集中する" .
+
+# §Public and private; Fig. 2
+:e0002 a hisrepo:Extracting ;
+    schema:description "碑文類型別の碑文数の時系列比較" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :q0003, :d0007, :d0009 ,
+        :sc0009 ;
+    hisrepo:appliedMethod "碑文の設置主体に基づく公的・私的碑文の区分", "碑文類型別の時系列集計" .
+
+:hk0005 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0002 ;
+    prov:wasDerivedFrom :d0007, :d0009 ;
+    schema:description "碑文の大多数を占める私的碑文のうち、墓碑と奉献碑文は、EDHとEDCSxのいずれでも後200年以降に減少する" .
+
+:hk0006 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0002 ;
+    prov:wasDerivedFrom :d0007, :d0009 ;
+    schema:description "マイル標石は、EDHとEDCSxのいずれでも3世紀から4世紀初頭にかけて増加する" .
+
+:hk0007 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0002 ;
+    prov:wasDerivedFrom :d0007, :d0009 ;
+    schema:description "建築碑文は3世紀に減少するが、その減少は墓碑ほど急激ではない" .
+
+# §Geography of epigraphic monuments; Fig. 3
+:e0003 a hisrepo:Extracting ;
+    schema:description "8つの歴史的時代区分ごとの碑文出土地の地図化" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :q0002, :d0007, :d0009, :s0007 ,
+        :sc0009 ;
+    hisrepo:appliedMethod "時代区分別の空間分布の可視化" .
+
+:hk0008 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0003 ;
+    prov:wasDerivedFrom :d0007, :d0009 ;
+    schema:description "全時代を通じて、EDCSxの碑文はローマとイタリア諸州に、EDHの碑文は北方の諸属州などに集中する" .
+
+# §Global or local?; Fig. 4-6
+:e0004 a hisrepo:Extracting ;
+    schema:description "碑文数の多い上位10属州の時系列比較" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :q0004, :d0007, :d0008, :d0009 ,
+        :sc0009 ;
+    hisrepo:appliedMethod "属州別の時系列集計" .
+
+:hk0009 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0004 ;
+    prov:wasDerivedFrom :d0007 ;
+    schema:description "EDHの上位10属州の碑文数はそれぞれ異なる推移を示すが、ブリタンニアとノリクムを除く多くの属州では2世紀後半に最多となる" .
+
+:hk0010 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0004 ;
+    prov:wasDerivedFrom :d0008 ;
+    schema:description "EDCSの年代をもつ碑文の45%以上は、ローマとイタリア諸州に由来する" .
+
+:hk0011 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0004 ;
+    prov:wasDerivedFrom :d0007, :d0009 ;
+    schema:description "上ゲルマニアの碑文数は、EDHでは3世紀初頭に頂点に達するが、EDCSxでは1世紀後半に急増し、後100年以降はほぼ途絶える" .
+
+# §Zooming on Rome; Fig. 7
+:e0005 a hisrepo:Extracting ;
+    schema:description "ローマ出土碑文の類型別の時系列分析（EDCSx、43,392件）" ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :q0004, :d0009 ,
+        :sc0009 ;
+    hisrepo:appliedMethod "碑文類型別の時系列集計" .
+
+:hk0012 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0005 ;
+    prov:wasDerivedFrom :d0009 ;
+    schema:description "ローマの墓碑はアウグストゥス期に急増し、2世紀後半まで比較的安定し、3世紀の減少も他の属州ほど顕著ではない" .
+
+:hk0013 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0005 ;
+    prov:wasDerivedFrom :d0009 ;
+    schema:description "ローマのキリスト教墓碑は後200年頃に現れ始め、後300年頃から大幅に増加する" .
+
+:hk0014 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0005 ;
+    prov:wasDerivedFrom :d0009 ;
+    schema:description "ローマの碑文総数は後300年頃に大幅に増加する" .
+
+#################################################################
+#    Figures
+#################################################################
+
+:f0001 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 1" ;
+    schema:description "EDH、EDCS、EDCSxの碑文数の推移" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig1_Epi_production_time.png> ;
+    prov:wasGeneratedBy :e0001 .
+
+:f0002 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 2" ;
+    schema:description "碑文類型別の碑文数の推移（EDH、EDCSx）" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig2_Typologies_comparison_time.png> ;
+    prov:wasGeneratedBy :e0002 .
+
+:f0003 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 3" ;
+    schema:description "時代区分別の碑文の空間分布（EDH、EDCSx）" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig3_Epi_production_periods_EDCSx_EDH.png> ;
+    prov:wasGeneratedBy :e0003 .
+
+:f0004 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 4" ;
+    schema:description "属州別の碑文数の推移（EDH）" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig4_Epigraphic_production_provinces_EDH.png> ;
+    prov:wasGeneratedBy :e0004 .
+
+:f0005 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 5" ;
+    schema:description "属州別の碑文数の推移（EDCS）" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig5_Epigraphic_production_provinces_EDCS_all.png> ;
+    prov:wasGeneratedBy :e0004 .
+
+:f0006 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 6" ;
+    schema:description "属州別の碑文数の推移（EDCSx）" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig6_Epigraphic_production_provinces_EDCSx.png> ;
+    prov:wasGeneratedBy :e0004 .
+
+:f0007 a prov:Entity, schema:ImageObject ;
+    rdfs:label "Figure 7" ;
+    schema:description "ローマ出土碑文の類型別の推移（EDCSx）" ;
+    schema:url <https://github.com/jdh-observer/jdh001-WBqfZzfi7nHK/blob/main/scripts/Fig7_Rome_Typologies_comparison_time_EDCSx.png> ;
+    prov:wasGeneratedBy :e0005 .
+
+#################################################################
+#    Colligating
+#################################################################
+
+# 1. 共通する急増期の史料批判（§Quantifying the epigraphic habit）
+:collig0001 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hk0004 .
+
+:hd0001 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0001 ;
+    schema:description "データセット間で共通する碑文数の急増は、帝国規模の実際の現象というより、校訂者による年代付けの産物である可能性が高い" .
+
+:colligation0001 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0004 ;
+    hisrepo:target :hd0001 ;
+    prov:wasGeneratedBy :collig0001 ;
+    hisrepo:interpretation "校訂者は、既存の時代区分や歴史的事件の年代を、碑文の年代幅の始点・終点として用いることが多かった" .
+
+# 2. データベースの偏りと適性（§Global or local?; §Discussion）
+:collig0002 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hk0003, :hk0008, :hk0010, :hk0011 .
+
+:hd0002 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0002 ;
+    schema:description "碑文数の推移は用いるデータベースの収録範囲に大きく左右される。属州間の比較にはEDHが、ローマとイタリアを中心とする研究にはEDCSが適する" ;
+    hisrepo:satisfies :q0002 .
+
+:colligation0002 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:AsAResult ;
+    hisrepo:source :hk0008 ;
+    hisrepo:target :hk0003 ;
+    prov:wasGeneratedBy :collig0002 ;
+    hisrepo:interpretation "長期的推移の違いは、部分的には、各データベースの収録内容の選択に起因する" .
+
+:colligation0003 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0010 ;
+    hisrepo:target :hd0002 ;
+    prov:wasGeneratedBy :collig0002 .
+
+:colligation0004 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Specific ;
+    hisrepo:source :hk0011 ;
+    hisrepo:target :hd0002 ;
+    prov:wasGeneratedBy :collig0002 .
+
+# 3. 私的碑文と公的碑文の対比（§Public and private）
+:collig0003 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hk0005, :hk0006, :hk0007 ;
+    hisrepo:citing :s0001, :s0002 .
+
+:hd0003 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0003 ;
+    schema:description "従来の碑文習慣の推移は私的碑文には当てはまるが、公的碑文は、建築事業や道路網の維持といった政治的権威の活動に応じて異なる推移を示す" ;
+    hisrepo:satisfies :q0003 .
+
+:colligation0005 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0005 ;
+    hisrepo:target :hd0003 ;
+    prov:wasGeneratedBy :collig0003 .
+
+:colligation0006 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0006 ;
+    hisrepo:target :hd0003 ;
+    prov:wasGeneratedBy :collig0003 .
+
+:colligation0007 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0007 ;
+    hisrepo:target :hd0003 ;
+    prov:wasGeneratedBy :collig0003 .
+
+# 4. 3世紀における公共インフラの維持（§Public and private; §Discussion）
+:collig0004 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hk0006, :hk0007 .
+
+:hd0004 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0004 ;
+    schema:description "私的碑文が減少した3世紀にも、公共建築や道路網などの公共インフラの建設・維持は続いていたと考えられる" .
+
+:colligation0008 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0006 ;
+    hisrepo:target :hd0004 ;
+    prov:wasGeneratedBy :collig0004 ;
+    hisrepo:interpretation "3–4世紀のマイル標石は道路網の維持・再建を示す。その背景として、軍隊と物資の迅速な移動の必要性が考えられるが、検証を要する" .
+
+:colligation0009 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0007 ;
+    hisrepo:target :hd0004 ;
+    prov:wasGeneratedBy :collig0004 .
+
+# 5. 属州とローマ・イタリアの対比（§Zooming on Rome; §Discussion）
+:collig0005 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hk0002, :hk0009, :hk0012, :hk0013, :hk0014 .
+
+:hd0005 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0005 ;
+    schema:description "碑文数の推移は地域によって異なる。多くの属州では2世紀に碑文数が最多となるのに対し、ローマとイタリアの私的碑文は1世紀に、ローマではさらに4世紀にも頂点を迎え、セウェルス朝期の頂点を欠く" ;
+    hisrepo:satisfies :q0004 .
+
+:colligation0010 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:AsAResult ;
+    hisrepo:source :hk0013 ;
+    hisrepo:target :hk0014 ;
+    prov:wasGeneratedBy :collig0005 ;
+    hisrepo:interpretation "キリスト教墓碑の増加は、カタコンベの建設と利用の時期に重なる。ただし、EDCSではキリスト教碑文の年代が既定で後300–500年とされている" .
+
+:colligation0011 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0009 ;
+    hisrepo:target :hd0005 ;
+    prov:wasGeneratedBy :collig0005 .
+
+:colligation0012 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0012 ;
+    hisrepo:target :hd0005 ;
+    prov:wasGeneratedBy :collig0005 .
+
+:colligation0013 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0014 ;
+    hisrepo:target :hd0005 ;
+    prov:wasGeneratedBy :collig0005 .
+
+:colligation0014 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0002 ;
+    hisrepo:target :hd0005 ;
+    prov:wasGeneratedBy :collig0005 .
+
+# 6. 従来の碑文習慣論の限定（§Discussion; §Conclusions）
+:collig0006 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hk0001, :hd0003, :hd0005 ;
+    hisrepo:citing :s0001, :s0002 .
+
+:hd0006 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0006 ;
+    schema:description "後200–250年頃に頂点に達し、その後急減するという従来の碑文習慣の推移は、北西諸属州の私的碑文には明瞭に認められるが、ローマとイタリアの私的碑文や公的碑文には一様には当てはまらない" ;
+    hisrepo:satisfies :q0001 .
+
+:colligation0015 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0001 ;
+    hisrepo:target :hd0006 ;
+    prov:wasGeneratedBy :collig0006 .
+
+:colligation0016 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hd0003 ;
+    hisrepo:target :hd0006 ;
+    prov:wasGeneratedBy :collig0006 .
+
+:colligation0017 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hd0005 ;
+    hisrepo:target :hd0006 ;
+    prov:wasGeneratedBy :collig0006 .
+
+#################################################################
+#    Narrating
+#################################################################
+
+:narrat0001 a hisrepo:Narrating ;
+    schema:inLanguage "en"^^xsd:language ;
+    hisrepo:hasNarrativeFormat schema:ScholarlyArticle ;
+    prov:wasAssociatedWith :p0001, :p0002, :p0003 ;
+    prov:used :hd0001, :hd0002, :hd0003, :hd0004, :hd0005, :hd0006 ;
+    prov:generated <https://doi.org/10.1515/JDH-2021-1004> .
+
+<https://doi.org/10.1515/JDH-2021-1004> a prov:Entity, schema:ScholarlyArticle ;
+    schema:name "Inscriptions as data: digital epigraphy in macro-historical perspective"@en ;
+    schema:author :p0001, :p0002, :p0003 ;
+    schema:isPartOf "Journal of Digital History, 1(1)" ;
+    schema:datePublished "2021"^^xsd:gYear ;
+    schema:license <https://creativecommons.org/licenses/by/4.0/> ;
+    schema:url <https://journalofdigitalhistory.org/en/article/WBqfZzfi7nHK> .
+
+</script>
+<script type="text/turtle" data-t="小規模共同体と庇護関係（sample）">
+@prefix : <http://www.example.com/entity#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix hisrepo: <https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix schema: <http://schema.org/> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+:p0001 a prov:Person;
+    schema:name "Jun Ogawa"^^xsd:string ;
+    schema:affiliation "University of Tokyo"^^xsd:string .
+
+:pr0001 a hisrepo:Problematizing ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:startedAtTime "2019-04-01T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2019-05-31T23:59:59"^^xsd:dateTime ;
+    prov:used :s0002 .
+
+:q0001 a hisrepo:Question ;
+    schema:description "ローマ帝国はきわめて小さな官僚機構をもっていかに広大な帝国を統治したのか？"^^xsd:string ;
+    prov:wasGeneratedBy :pr0001 .
+
+:pr0002 a hisrepo:Problematizing ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :s0001 ;
+    prov:wasInfluencedBy :q0001 .
+
+:q0002 a hisrepo:Question ;
+    schema:description "都市領域内に存在した小規模共同体は、有力者との間にどのように庇護関係を構築し、共同体を運営したのか？"^^xsd:string ;
+    prov:wasGeneratedBy :pr0002 .
+
+:col0001 a hisrepo:Collecting ;
+    schema:description "東京大学総合図書館での資料調査（2019年7–12月）"^^xsd:string ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :q0002 ;
+    prov:startedAtTime "2019-07-01T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2019-12-31T23:59:59"^^xsd:dateTime ;
+    prov:atLocation <https://www.lib.u-tokyo.ac.jp/ja/library/general> .
+
+:col0002 a hisrepo:Collecting ;
+    schema:description "ハイデルベルク碑文データベースを用いた史料収集"^^xsd:string ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :q0002 ;
+    prov:startedAtTime "2020-01-01T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2020-06-30T23:59:59"^^xsd:dateTime ;
+    prov:atLocation <https://edh.ub.uni-heidelberg.de/> .
+
+:c0002 a prov:Collection ;
+    prov:wasGeneratedBy :col0002 ;
+    prov:hadMember :s0003, :s0004 .
+
+:s0003 a hisrepo:PrimarySource ;
+    dc:type "Inscription"^^xsd:string ;
+    rdfs:label "CIL 12, 594"^^xsd:string ;
+    dc:source <https://edh.ub.uni-heidelberg.de/edh/inschrift/HD047633/xml> .
+
+:s0004 a hisrepo:PrimarySource ;
+    dc:type "Inscription"^^xsd:string ;
+    rdfs:label "CIL 12, 1783"^^xsd:string .
+
+:se0001 a hisrepo:SourceEditing ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :s0004 ;
+    schema:description "Encoding the text with TEI/XML"^^xsd:string .
+
+:s0005 a schema:Dataset ;
+    prov:wasGeneratedBy :se0001 ;
+    dc:source <https://edh.ub.uni-heidelberg.de/edh/inschrift/HD047634> .
+
+:e0001 a hisrepo:Extracting ;
+    schema:description "CIL 12, 594. Pagus Lucretusに関する碑文の分析"^^xsd:string ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :s0003 .
+
+:e0002 a hisrepo:Extracting ;
+    schema:description "CIL 12, 1783. タン・エルミタージュ出土碑文の分析"^^xsd:string ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :s0004 .
+
+:hk0001 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :s0003 ;
+    schema:description "Pagus Lucretusは植民市アレラテ(現アルル)の領域内、Gargarius地所に存在した"^^xsd:string .
+
+:hk0002 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :s0003 ;
+    schema:description "Quintus Cornelius ZosimusはMarcellusの解放奴隷であった"^^xsd:string .
+
+:hk0003 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :s0003 ;
+    schema:description "ZosimusはPagus Lucretusの住人のための皇帝アントニヌス・ピウスとの交渉を行った"^^xsd:string .
+
+:hk0004 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0001 ;
+    prov:wasDerivedFrom :s0003 ;
+    schema:description "Pagus Lucretusの住人はZosimusに対する顕彰碑文を設置した"^^xsd:string .
+
+:hk0005 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0002 ;
+    prov:wasDerivedFrom :s0004 ;
+    schema:description "Macedoは植民市ウィエンナ(現ヴィエンヌ)において高位公職を務めた"^^xsd:string .
+
+:hk0006 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0002 ;
+    prov:wasDerivedFrom :s0004 ;
+    schema:description "Macedoは皇帝ハドリアヌスによって元老院議員に推挙された"^^xsd:string .
+
+:hk0007 a hisrepo:HistoricalKnowledge ;
+    prov:wasGeneratedBy :e0002 ;
+    prov:wasDerivedFrom :s0004 ;
+    schema:description "Macedoはvicusのパトロヌスであった"^^xsd:string .
+
+:collig0001 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :hk0002, :hk0003, :hk0004 .
+
+:colligation0001 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Enables ;
+    hisrepo:source :hk0002 ;
+    hisrepo:target :hk0003 ;
+    prov:wasGeneratedBy :collig0001 ;
+    hisrepo:interpretation "Zosimusは解放主であるMarcellusとのパトロネジをはじめとした豊富な人的紐帯を有していた"^^xsd:string .
+
+:colligation0002 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:AsAResult ;
+    hisrepo:source :hk0003 ;
+    hisrepo:target :hk0004 ;
+    prov:wasGeneratedBy :collig0001 .
+
+:hd0001 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0001 ;
+    schema:description "pagusにおいては、解放奴隷が解放主をはじめとする人的紐帯を利用しつつ共同体の利益のために活動することがあり、それに対してpagus側も、庇護者のように彼を讃えていた"^^xsd:string .
+
+:collig0002 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :hk0005, :hk0006, :hk0007 .
+
+:colligation0003 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0005 ;
+    hisrepo:target :hk0006 ;
+    prov:wasGeneratedBy :collig0002 ;
+    hisrepo:interpretation "都市の高位公職を務めていなかった場合、皇帝の知遇を得たとは考えにくい"^^xsd:string .
+
+:colligation0004 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hk0006 ;
+    hisrepo:target :hk0007 ;
+    prov:wasGeneratedBy :collig0002 .
+
+:hd0002 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0002 ;
+    schema:description "vicusは、Macedoが都市で高位公職を務め、皇帝の推挙も受けるほどの社会的名望をえている人物であったがゆえに、彼とのつながりを求めたと思われる"^^xsd:string .
+
+:collig0003 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :hd0001, :hd0002 .
+
+:hd0003 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0003 ;
+    schema:description "pagusやvicusは、その社会的地位によらず、共同体にとっての利益をもたらすさまざまな人物との間に関係を築き、自らの利益を図ろうと戦略的に振る舞っていた"^^xsd:string ;
+    hisrepo:satisfies :q0002 .
+
+:colligation0005 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Specific ;
+    hisrepo:source :hd0001 ;
+    hisrepo:target :hd0003 ;
+    prov:wasGeneratedBy :collig0003 .
+
+:colligation0006 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Specific ;
+    hisrepo:source :hd0002 ;
+    hisrepo:target :hd0003 ;
+    prov:wasGeneratedBy :collig0003 .
+
+:collig0004 a hisrepo:Colligating ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :hd0003 .
+
+:colligation0007 a hisrepo:Colligation ;
+    schema:additionalType hisrepo:Hence ;
+    hisrepo:source :hd0003 ;
+    hisrepo:target :hd0004 ;
+    prov:wasGeneratedBy :collig0004 .
+
+:hd0004 a hisrepo:HistoricalDescription ;
+    prov:wasGeneratedBy :collig0004 ;
+    schema:description "ローマ帝国の統治は、都市よりもさらに小規模な共同体までもが、ある程度、自律的に機能していたがゆえに成立していた"^^xsd:string ;
+    hisrepo:satisfies :q0001 .
+
+:narrat0001 a hisrepo:Narrating ;
+    schema:inLanguage "ja"^^xsd:language ;
+    hisrepo:hasNarrativeFormat schema:ScholarlyArticle ;
+    prov:wasAssociatedWith :p0001 ;
+    prov:used :hd0004 ;
+    prov:generated <https://cir.nii.ac.jp/crid/1010857593588688256> .
+</script>
+<script src="vendor/n3-1.17.2.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NS={hisrepo:'https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#',prov:'http://www.w3.org/ns/prov#',schema:'http://schema.org/',rdf:'http://www.w3.org/1999/02/22-rdf-syntax-ns#',rdfs:'http://www.w3.org/2000/01/rdf-schema#',dc:'http://purl.org/dc/elements/1.1/',dcterms:'http://purl.org/dc/terms/'};
+const qn=u=>{for(const p in NS)if(u.startsWith(NS[p]))return p+':'+u.slice(NS[p].length);return u};
+const short=u=>u.includes('#')?u.split('#').pop():u.replace(/\/$/,'').split('/').pop();
+const STAGES=['問題化','収集','編集','解釈','抽出','統合','叙述'];
+const ACT={Problematizing:[0,'問題化'],Collecting:[1,'収集'],SourceEditing:[2,'史料編集'],Interpreting:[3,'解釈'],Extracting:[4,'抽出'],Colligating:[5,'統合'],Narrating:[6,'叙述']};
+// 種別: 表示名, 色, 形
+const K={act:['研究活動','var(--ink)','sq'],q:['問い','var(--qu)','di'],src:['史料・文献・データ','var(--src)','re'],kn:['歴史的知識','var(--kn)','ci'],de:['歴史記述','var(--de)','ri'],out:['成果物','var(--ink)','pg'],tool:['スクリプト','var(--mut)','hs'],who:['担当者・ソフトウェア','var(--mut)','hc']};
+const CT={Hence:['したがって','',],AsAResult:['その結果','7 4'],Enables:['可能にする','2 4'],Specific:['具体例','10 3 2 3']};
+const shape=(k,x,y,r)=>{const c=K[k][1];switch(K[k][2]){
+case'sq':return`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="1.5" fill="${c}"/>`;
+case'di':return`<path d="M${x} ${y-r*1.35}L${x+r*1.35} ${y}L${x} ${y+r*1.35}L${x-r*1.35} ${y}Z" fill="${c}"/>`;
+case're':return`<rect x="${x-r*1.3}" y="${y-r*.8}" width="${r*2.6}" height="${r*1.6}" rx="1.5" fill="${c}"/>`;
+case'ci':return`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+case'ri':return`<circle cx="${x}" cy="${y}" r="${r*1.15}" fill="var(--bg)" stroke="${c}" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="${c}"/>`;
+case'pg':return`<path d="M${x-r} ${y-r*1.3}h${r*1.2}l${r*.8} ${r*.8}v${r*1.8}h${-2*r}Z" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`;
+case'hs':return`<rect x="${x-r*.8}" y="${y-r*.8}" width="${1.6*r}" height="${1.6*r}" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`;
+default:return`<circle cx="${x}" cy="${y}" r="${r*.85}" fill="var(--bg)" stroke="${c}" stroke-width="2"/>`}};
+const ico=k=>`<svg width="18" height="18" aria-hidden="true">${shape(k,9,9,5.5)}</svg>`;
+
+let G,view='all',sel=null,dir='both',Z={k:1,j:1,x:0,y:0},L,hot=null;
+
+function model(ttl){
+  const T=new Map(),add=(s,p,o)=>{if(!T.has(s))T.set(s,[]);T.get(s).push([p,o])};
+  for(const t of new N3.Parser({baseIRI:'http://www.example.com/'}).parse(ttl))add(t.subject.id,qn(t.predicate.id),t.object.termType==='Literal'?{v:t.object.value}:{id:t.object.id});
+  const N=new Map(),E=[],C=[],ids=(s,p)=>(T.get(s)||[]).filter(a=>a[0]===p&&a[1].id).map(a=>a[1].id),val=(s,p)=>(T.get(s)||[]).find(a=>a[0]===p&&a[1].v!==undefined)?.[1].v;
+  const types=s=>ids(s,'rdf:type').map(qn);
+  const node=(id,k,st)=>{if(!N.has(id))N.set(id,{id,k,st,tx:val(id,'schema:description')||val(id,'rdfs:label')||val(id,'schema:name')||short(id),lb:val(id,'rdfs:label')||val(id,'schema:name'),un:!T.has(id)});return N.get(id)};
+  const figs=[];let meta=null;for(const s of T.keys()){if(s.startsWith('_:'))continue;const ty=types(s),h=ty.find(t=>t.startsWith('hisrepo:'))?.slice(8);
+    if(ty.includes('prov:Bundle')){meta=s;continue}
+    if(ACT[h]){const n=node(s,'act',ACT[h][0]);n.c=h;if(n.tx===short(s))n.tx=`${ACT[h][1]}（${short(s)}）`}
+    else if(h==='Question')node(s,'q',0);
+    else if(h==='HistoricalKnowledge')node(s,'kn',4);
+    else if(h==='HistoricalDescription')node(s,'de',5);
+    else if(h==='Colligation')C.push({id:s,a:ids(s,'hisrepo:source')[0],b:ids(s,'hisrepo:target')[0],t:short(ids(s,'schema:additionalType')[0]||''),why:val(s,'hisrepo:interpretation'),by:ids(s,'prov:wasGeneratedBy')[0]});
+    else if(ty.some(t=>/^prov:(Person|SoftwareAgent|Organization|Agent)$/.test(t)))node(s,'who');
+    else if(ty.includes('schema:SoftwareSourceCode'))node(s,'tool');
+    else if(ty.includes('schema:ImageObject'))figs.push({id:s,by:ids(s,'prov:wasGeneratedBy'),t:[val(s,'rdfs:label'),val(s,'schema:description')].filter(Boolean).join('　')||short(s)});
+    else if(ty.length)node(s,'src')}
+  const edge=(a,b,t)=>{if(!E.some(e=>e.a===a&&e.b===b))E.push({a,b,t})};
+  for(const n of [...N.values()].filter(n=>n.k==='act')){
+    for(const[p,t]of[['prov:used','used'],['hisrepo:citing','cite'],['prov:wasInfluencedBy','used']])for(const o of ids(n.id,p)){node(o,'src');edge(o,n.id,t)}
+    for(const o of ids(n.id,'prov:wasAssociatedWith')){node(o,'who');edge(o,n.id,'who')}
+    for(const o of ids(n.id,'prov:generated')){const m=node(o,'out');if(n.st===6)m.k='out';edge(n.id,o,'gen')}}
+  for(const n of [...N.values()]){for(const o of ids(n.id,'prov:wasGeneratedBy'))if(N.has(o)){edge(o,n.id,'gen')}
+    for(const o of ids(n.id,'prov:hadMember')){node(o,'src').mem=1;edge(n.id,o,'mem')}}
+  const sat=[];for(const n of N.values())for(const o of ids(n.id,'hisrepo:satisfies'))if(N.has(o))sat.push({a:n.id,b:o});
+  // 段階と列（入力0・活動1・出力2・構成要素3）
+  for(const n of N.values()){
+    if(n.k==='act'){n.col=1;continue}if(n.k==='who'||n.k==='tool')continue;
+    const g=E.find(e=>e.b===n.id&&e.t==='gen');
+    if(g){n.st=N.get(g.a).st;n.col=2}else if(n.mem){n.st=1;n.col=3}
+    else if(n.k==='q')n.col=2;else if(n.k==='src'){const u=E.filter(e=>e.a===n.id);n.st=u.length&&u.every(e=>e.t==='cite'||N.get(e.b).st===0)?0:1;n.col=0}
+    else n.col=2}
+  return{T,N,E,figs,meta,C:C.filter(c=>N.has(c.a)&&N.has(c.b)),sat,ids,val,types}
+}
+
+const web=u=>/^https?:\/\//.test(u)&&!u.startsWith('http://www.example.com/'),host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return u}};
+const PL=[['schema:url','開く'],['dc:source','出典'],['dcterms:source','出典'],['schema:sameAs','識別子のページ'],['schema:archivedAt','アーカイブ'],['rdfs:seeAlso','関連ページ'],['prov:atLocation','収集先']];
+function links(id){const o=[];if(web(id))o.push({u:id,t:'開く'});
+  for(const[p,t]of PL)for(const u of G.ids(id,p))if(web(u))o.push({u,rel:p==='rdfs:seeAlso',t:p==='schema:sameAs'?(u.includes('doi.org')?'DOI':u.includes('orcid.org')?'ORCID':t):p==='rdfs:seeAlso'&&u.includes('/blob/master/')?'最新版':t});
+  for(const d of G.ids(id,'schema:distribution'))for(const u of G.ids(d,'schema:contentUrl'))if(web(u))o.push({u,t:'ファイル',f:decodeURIComponent(short(u)),z:G.val(d,'schema:contentSize'),no:G.val(d,'schema:conditionsOfAccess')});
+  return o}
+const quick=id=>links(id).find(l=>!l.no&&!l.f&&!l.rel);
+const ext=(u,h,c='')=>`<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener">${h}</a>`;
+function access(id){const l=links(id),c=G.val(id,'schema:conditionsOfAccess');if(!l.length&&!c)return'';
+  return`<h3>ウェブ上の所在</h3>${c?`<p class="note">${esc(c)}</p>`:''}${l.map(x=>`${ext(x.u,`<b>${esc(x.t)}</b><span>${esc(x.f||host(x.u))}${x.z?`（${esc(x.z)}）`:''}</span>`,'lk'+(x.no?' un':''))}${x.no?`<p class="note">${esc(x.no)}</p>`:''}`).join('')}`}
+
+const visible=()=>[...G.N.values()].filter(n=>view==='arg'?'kn de q'.includes(n.k)&&(n.k==='q'?G.sat.some(s=>s.b===n.id):true):n.k==='tool'?$('tools').checked:n.k==='who'?$('who').checked:true);
+const flow=()=>view==='arg'?[...G.C,...G.sat.map(s=>({...s,t:'sat'}))]:G.E;
+
+function layout(){
+  const V=visible(),S=new Set(V.map(n=>n.id)),F=flow().filter(e=>S.has(e.a)&&S.has(e.b)),col=new Map(),main=V.filter(n=>view==='arg'||(n.k!=='who'&&n.k!=='tool'));
+  const pos=new Map();let cols=[];const bands=[];
+  if(view==='arg'){
+    const d=new Map(main.map(n=>[n.id,0]));
+    for(let i=0;i<main.length;i++){let ch=0;for(const e of F)if(d.get(e.b)<d.get(e.a)+1&&d.get(e.a)<main.length){d.set(e.b,d.get(e.a)+1);ch=1}if(!ch)break}
+    const mk=Math.max(0,...main.filter(n=>n.k!=='q').map(n=>d.get(n.id)));
+    for(const n of main){const c=n.k==='q'?mk+1:d.get(n.id);(cols[c]??=[]).push(n)}
+    cols=cols.filter(Boolean);
+    cols.forEach((c,i)=>bands.push({i,w:1,t:c.every(n=>n.k==='q')?'問い':i===0?'出発点':c.some(n=>n.k==='kn')?'知識・記述':'歴史記述'}))
+  }else for(let st=0;st<7;st++){const at=cols.length;for(let c=0;c<4;c++){const l=main.filter(n=>n.st===st&&n.col===c);if(l.length)cols.push(l)}if(cols.length>at)bands.push({i:at,w:cols.length-at,t:STAGES[st],st})}
+  cols.forEach((c,i)=>c.forEach((n,j)=>{col.set(n.id,i);pos.set(n.id,(j+.5)/c.length)}));
+  const nb=new Map(main.map(n=>[n.id,[]]));for(const e of F)if(nb.has(e.a)&&nb.has(e.b)){nb.get(e.a).push(e.b);nb.get(e.b).push(e.a)}
+  for(let r=0;r<24;r++)for(const c of r%2?[...cols].reverse():cols){
+    const w=new Map(c.map(n=>{const l=nb.get(n.id);let a=0,b=0;for(const o of l){const g=1/(Math.abs(col.get(o)-col.get(n.id))||1);a+=pos.get(o)*g;b+=g}return[n.id,b?a/b:pos.get(n.id)]}));
+    c.sort((a,b)=>w.get(a.id)-w.get(b.id));c.forEach((n,j)=>pos.set(n.id,(j+.5)/c.length))}
+  const P=new Map();for(const n of main)P.set(n.id,{x:(col.get(n.id)+.5)/cols.length,y:pos.get(n.id),m:cols[col.get(n.id)].length});
+  // 道具と担当者は下段に置く
+  const lanes=[];for(const k of ['tool','who']){const l=V.filter(n=>n.k===k&&view==='all');if(!l.length)continue;
+    const m=l.map(n=>{const u=G.E.filter(e=>e.a===n.id).map(e=>P.get(e.b)?.x).filter(x=>x!==undefined);return[n,u.length?u.reduce((a,b)=>a+b)/u.length:.5]}).sort((a,b)=>a[1]-b[1]);
+    const gap=Math.min(k==='who'?.14:1/cols.length,.9/l.length);let last=-1;m.forEach(a=>{a[1]=Math.max(a[1],last+gap);last=a[1]});const over=Math.max(0,last-.93);
+    m.forEach(a=>P.set(a[0].id,{x:Math.max(.06,a[1]-over),y:null,lane:lanes.length,g:gap}));lanes.push(k)}
+  L={V,F,P,cols:cols.length,rows:Math.max(1,...cols.map(c=>c.length)),bands,lanes}
+}
+
+function lineage(id){
+  if(!id)return null;const c=G.C.find(c=>c.id===id);if(c)return new Set([c.id,c.a,c.b]);
+  const F=flow(),R=new Set([id]),n=G.N.get(id),walk=(s,f,t)=>{const st=[s],seen=new Set([s]);while(st.length){const x=st.pop();for(const e of F)if(e[f]===x&&!seen.has(e[t])&&e.t!=='who'){seen.add(e[t]);st.push(e[t])}}seen.forEach(x=>R.add(x))};
+  if(n?.k==='who'){F.forEach(e=>{if(e.a===id)R.add(e.b)});return R}
+  if(n?.k==='q'){walk(id,'b','a');if(dir!=='up')G.sat.filter(s=>s.b===id).forEach(s=>walk(s.a,'b','a'));return R}
+  if(dir!=='down')walk(id,'b','a');if(dir!=='up')walk(id,'a','b');
+  return R
+}
+
+const cw=c=>c.charCodeAt(0)>0x2e7f?13:7.4;
+function wrap(t,w,n){const o=[];let l='',x=0;for(const c of t){if(x+cw(c)>w){o.push(l);l='';x=0;if(o.length===n)break}l+=c;x+=cw(c)}if(o.length<n&&l)o.push(l);if(o.join('').length<t.length)o[o.length-1]=o[o.length-1].slice(0,-1)+'…';return o}
+
+function draw(){
+  const s=$('s'),W=s.clientWidth,H=s.clientHeight;if(!W||!H||!L)return;s.style.touchAction=Z.k>1||Z.j>1?'none':'pan-y';
+  const top=40,laneH=L.lanes.length*48,ph=H-top-laneH-76,pw=W-16,X=x=>8+Z.x+x*pw*Z.k,Y=p=>p.y===null?top+Z.y+ph*Z.j+30+p.lane*48:top+8+Z.y+p.y*ph*Z.j;
+  const cp=pw*Z.k/L.cols,rp=ph*Z.j/L.rows,r=Math.max(4,Math.min(9,cp/5,rp/3)),lines=m=>Math.min(4,Math.floor((ph*Z.j/m-2*r-6)/16)),text=cp>=104;
+  const H1=lineage(sel),on=id=>!H1||H1.has(id);let o='';
+  L.bands.forEach((b,i)=>{const x=X(b.i/L.cols),w=pw*Z.k*b.w/L.cols;if(i%2===0)o+=`<rect x="${x}" y="0" width="${w}" height="${H}" fill="var(--band)"/>`});
+  const P=id=>{const p=L.P.get(id);return[X(p.x),Y(p)]};
+  let eo='',el='';
+  for(const e of L.F){const[x1,y1]=P(e.a),[x2,y2]=P(e.b),act=H1&&on(e.a)&&on(e.b)&&(!G.C.some(c=>c.id===sel)||e.id===sel),lane=L.P.get(e.a).lane!==undefined;
+    const a=lane?`M${x1} ${y1-r}C${x1} ${(y1+y2)/2} ${x2} ${(y1+y2)/2} ${x2} ${y2+r}`:(()=>{const b=x2<=x1,dx=b?Math.max(18,cp*.45):(x2-x1)*.5;return`M${x1+r+2} ${y1}C${x1+r+dx} ${y1} ${x2-r-dx} ${y2} ${x2-r-6} ${y2}`})();
+    const ds=view==='arg'?(e.t==='sat'?'':CT[e.t]?.[1]||''):e.t==='cite'?'3 3':'',c=e.t==='sat'?'var(--qu)':act?'var(--ink)':'var(--mut)';
+    const op=H1?(act?.85:.08):lane?.22:view==='arg'?.6:.38;
+    eo+=`<path class="e" d="${a}" style="stroke:${c}" stroke-width="${act?1.8:1.2}" opacity="${op}" stroke-dasharray="${ds}" marker-end="url(#${e.t==='sat'?'aq':'a'})"/>`;
+    if(view==='arg'&&e.id){const mx=(x1+x2)/2,my=(y1+y2)/2;eo+=`<path class="n" data-id="${esc(e.id)}" d="${a}" fill="none" stroke="transparent" stroke-width="14"/>`;
+      if(e.why)el+=`<circle class="n" data-id="${esc(e.id)}" cx="${mx}" cy="${my}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6" opacity="${H1&&!act?.12:1}"/>`;}}
+  // 選択中の問い・記述について、答えから問いへ戻る線を描く
+  if(view==='all')for(const t of G.sat)if((t.a===sel||t.b===sel)&&on(t.a)){const[x1,y1]=P(t.a),[x2,y2]=P(t.b);eo+=`<path class="e" d="M${x1} ${y1-r-3}C${x1} ${top-30} ${x2} ${top-30} ${x2} ${y2-r-8}" style="stroke:var(--qu)" stroke-width="2.2" marker-end="url(#aq)"/>`}
+  o+=eo+el;
+  for(const n of L.V){const[x,y]=P(n.id);if(x<-160||x>W+160)continue;const a=on(n.id),R=n.id===sel?r*1.3:r;
+    o+=`<g class="n" data-id="${esc(n.id)}" opacity="${a?1:.16}"><circle cx="${x}" cy="${y}" r="${Math.max(13,r+4)}" fill="transparent"/>${n.id===sel?`<circle cx="${x}" cy="${y}" r="${R+7}" fill="none" stroke="var(--ink)" stroke-width="2"/>`:''}${shape(n.k,x,y,R)}${quick(n.id)&&r>5?`<circle cx="${x+R*1.35}" cy="${y-R*1.15}" r="3.2" fill="var(--ink)" stroke="var(--bg)" stroke-width="1.5"/>`:''}`;
+    const ln=n.k==='who'||n.k==='tool';
+    const lw=ln?L.P.get(n.id).g*pw*Z.k-10:cp-14,lm=ln?1:lines(L.P.get(n.id).m);if(lm>0&&(ln?lw>=76:text))o+=wrap(n.lb||n.tx,lw,lm).map((t,i)=>`<text class="lb" x="${x}" y="${y+r+16+i*16}" text-anchor="middle">${esc(t)}</text>`).join('');
+    o+='</g>'}
+  o+=`<rect x="0" y="0" width="${W}" height="${top-6}" fill="var(--bg)"/>`;
+  L.bands.forEach((b,i)=>{const x0=X(b.i/L.cols),x1=x0+pw*Z.k*b.w/L.cols,x=(Math.max(x0,0)+Math.min(x1,W))/2;if(x1<24||x0>W-24)return;
+    o+=`<rect x="${x0}" y="${top-8}" width="${x1-x0-2}" height="2" fill="var(--ink)"/><g class="hd" data-b="${i}"><rect x="${x0}" y="0" width="${x1-x0}" height="${top-8}" fill="transparent"/><text class="hd" x="${x}" y="22" text-anchor="middle">${b.t}</text></g>`});
+  const mk=(i,c)=>`<marker id="${i}" viewBox="0 0 8 8" refX="5" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="${c}"/></marker>`;
+  s.innerHTML=`<defs>${mk('a','var(--mut)')}${mk('aq','var(--qu)')}</defs>`+o
+}
+
+const item=(id,t)=>{const n=G.N.get(id),l=n&&quick(id);return n?`<div class="row"><button class="it" data-go="${esc(id)}">${ico(n.k)}<span>${esc(t||(n.lb&&n.k!=='src'?n.lb:n.tx))}${n.un?'（記述なし）':''}</span></button>${l?ext(l.u,'↗','go" aria-label="'+esc(host(l.u))+'で開く" title="'+esc(host(l.u))+'で開く'):''}</div>`:''};
+const figures=(id,t='図')=>{const l=G.figs.filter(f=>f.by.includes(id));return l.length?`<h3>${t}</h3>${l.map(f=>{const k=quick(f.id);return k?ext(k.u,`<b>${esc(f.t)}</b><span>${esc(host(k.u))}</span>`,'lk'):`<p>${esc(f.t)}</p>`}).join('')}`:''};
+const group=S=>STAGES.map((t,i)=>{const l=[...G.N.values()].filter(n=>n.st===i&&S.has(n.id));return l.length?`<details><summary>${t}（${l.length}）</summary>${l.sort((a,b)=>a.col-b.col).map(n=>item(n.id)).join('')}</details>`:''}).join('');
+const kindOf=n=>n.k==='act'?`研究活動：${ACT[n.c][1]}`:K[n.k][0];
+function rdf(id){const l=G.T.get(id)||[];return`<details><summary>RDFの記述（${l.length}）</summary><dl>${l.map(([p,o])=>`<dt>${esc(p)}</dt><dd>${o.id?.startsWith('_:')?(G.T.get(o.id)||[]).map(([q,v])=>`${esc(q)}：${esc(v.id?qn(v.id):v.v)}`).join('<br>'):o.id?(G.N.has(o.id)&&o.id!==id?`<button class="it" data-go="${esc(o.id)}">${esc(short(o.id))}</button>`:/^https?:\/\//.test(o.id)&&!o.id.startsWith('http://www.example.com')?`<a href="${esc(o.id)}" target="_blank" rel="noopener">${esc(qn(o.id))}</a>`:esc(qn(o.id))):esc(o.v)}</dd>`).join('')}</dl></details>`}
+const coll=(c,end)=>`<div class="rel">${esc(CT[c.t]?.[0]||c.t)}（${esc(c.t)}）</div>${item(c[end])}${c.why?`<p class="why">解釈：${esc(c.why)}</p>`:''}`;
+function panel(){
+  const p=$('panel');let h='';
+  if(!sel){const V=[...G.N.values()],c=k=>V.filter(n=>n.k===k).length,qs=V.filter(n=>n.k==='q');
+    h=`<h2>問いと答え</h2><p>${c('act')}の研究活動を経て、${c('kn')}の歴史的知識と${c('de')}の歴史記述が生まれています。問いや答えを選ぶと、そこに至る道筋が図に表れます。</p>`+
+    qs.map(q=>`<div class="qa">${item(q.id)}${G.sat.filter(s=>s.b===q.id).map(s=>item(s.a)).join('')||'<p class="why">対応する答えは記述されていません。</p>'}</div>`).join('')+
+    `<h3>段階ごとの一覧</h3>${group(new Set(G.N.keys()))}${credit()}`
+  }else{h='<button class="back" data-go="">選択を解除</button>';const c=G.C.find(c=>c.id===sel);
+    if(c){h+=`<div class="kind">論理関係（Colligation） ${esc(short(c.id))}</div><h2>${esc(CT[c.t]?.[0]||c.t)}（${esc(c.t)}）</h2>${c.why?`<p>解釈：${esc(c.why)}</p>`:'<p>解釈は記述されていません。</p>'}<h3>起点</h3>${item(c.a)}<h3>終点</h3>${item(c.b)}${c.by?`<h3>この関係を見いだした活動</h3>${item(c.by)}`:''}${rdf(c.id)}`}
+    else{const n=G.N.get(sel),I=G.E.filter(e=>e.b===sel),O=G.E.filter(e=>e.a===sel),sec=(t,l)=>l.length?`<h3>${t}</h3>${l.map(x=>item(x)).join('')}`:'';
+      h+=`<div class="kind">${ico(n.k)}${kindOf(n)} ${esc(short(n.id))}</div><h2>${esc(n.tx)}</h2>${n.lb&&n.lb!==n.tx?`<p>${esc(n.lb)}</p>`:''}`;
+      h+=access(sel);
+      const me=(G.T.get(sel)||[]).filter(a=>/hisrepo:applied/.test(a[0])).map(a=>a[1].v);if(me.length)h+=`<h3>方法</h3><p>${me.map(esc).join('<br>')}</p>`;
+      h+=n.k==='act'?figures(sel):n.k==='kn'?G.ids(sel,'prov:wasGeneratedBy').map(a=>figures(a,'この知識を抽出した活動の図')).join(''):'';
+      h+=sec('答えている問い',G.sat.filter(s=>s.a===sel).map(s=>s.b))+sec('この問いへの答え',G.sat.filter(s=>s.b===sel).map(s=>s.a));
+      const cb=G.C.filter(c=>c.b===sel),ca=G.C.filter(c=>c.a===sel);
+      if(cb.length)h+=`<h3>論拠</h3>${cb.map(c=>coll(c,'a')).join('')}`;if(ca.length)h+=`<h3>ここから導かれるもの</h3>${ca.map(c=>coll(c,'b')).join('')}`;
+      if(n.k==='act')h+=sec('用いたもの',I.filter(e=>e.t==='used'&&G.N.get(e.a).k!=='tool').map(e=>e.a))+sec('スクリプト',I.filter(e=>G.N.get(e.a).k==='tool').map(e=>e.a))+sec('引用した文献',I.filter(e=>e.t==='cite').map(e=>e.a))+sec('生み出したもの',O.map(e=>e.b))+sec('担当',I.filter(e=>e.t==='who').map(e=>e.a));
+      else h+=sec('生み出した活動',I.map(e=>e.a))+sec(n.k==='who'?'担当した活動':'用いた活動',O.map(e=>e.b));
+      const R=lineage(sel);if(view==='all'&&n.k!=='who')h+=`<h3>図で強調している道筋</h3>${group(R)}`;
+      h+=`<h3>データ</h3>${rdf(sel)}`}}
+  p.innerHTML=h;p.scrollTop=0
+}
+
+function go(id,center){sel=id||null;
+  if(sel&&!G.C.some(c=>c.id===sel)){const k=G.N.get(sel).k;if(k==='tool')$('tools').checked=true;if(k==='who')$('who').checked=true;if(view==='arg'&&!visible().some(n=>n.id===sel))setView('all');layout();
+    if(center&&Z.k>1){const s=$('s'),p=L.P.get(sel);if(p&&p.y!==null){Z.x=s.clientWidth/2-8-p.x*(s.clientWidth-16)*Z.k;Z.y=s.clientHeight/2-48-p.y*(s.clientHeight-116-L.lanes.length*48)*Z.j;if(Z.j===1)Z.y=0}clamp()}}
+  draw();panel()}
+function clamp(){const s=$('s'),w=s.clientWidth*(Z.k-1),h=s.clientHeight*(Z.j-1);Z.x=Math.min(40,Math.max(-w-40,Z.x));Z.y=Math.min(40,Math.max(-h-40,Z.y))}
+function zoom(f,cx,cy){const s=$('s');cx??=s.clientWidth/2;cy??=s.clientHeight/2;const k=Math.max(1,Math.min(14,Z.k*f)),j=Math.max(1,Math.min(14,Z.j*f));Z.x=cx-8-(cx-8-Z.x)*k/Z.k;Z.y=cy-48-(cy-48-Z.y)*j/Z.j;Z.k=k;Z.j=j;if(k===1)Z.x=0;if(j===1)Z.y=0;clamp();draw()}
+const fit=()=>{Z={k:1,j:1,x:0,y:0};draw()};
+function setView(v){view=v;Z={k:1,j:1,x:0,y:0};for(const b of $('view').children)b.setAttribute('aria-pressed',b.dataset.v===v);document.querySelectorAll('[data-all]').forEach(e=>e.hidden=v==='arg');
+  if(v==='all'&&G.C.some(c=>c.id===sel))sel=null;if(v==='arg'&&sel&&!visible().some(n=>n.id===sel))sel=null;
+  const u=(d,t)=>`<span><svg width="30" height="10" aria-hidden="true"><path d="M1 5H29" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="${d}"/></svg>${t}</span>`;
+  $('legend').innerHTML=(v==='arg'?['kn','de','q']:Object.keys(K).slice(0,7)).map(k=>`<span>${ico(k)}${K[k][0]}</span>`).join('')+(v==='arg'?Object.values(CT).map(c=>u(c[1],c[0])).join('')+'<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6"/></svg>解釈つき（線を選択）</span>':u('3 3','文献の引用')+'<span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.2" fill="var(--ink)"/></svg>右上の点：ウェブで開ける</span><span>段階名を選ぶと、その段階を拡大します</span>');
+  layout();draw()}
+function about(){const m=G.meta,n=$('notice'),b=m&&G.ids(m,'schema:isBasedOn').find(web);n.hidden=!b;if(b)n.innerHTML=`公開論文に基づく<b>非公式の解釈</b>です。論文の著者による確認は経ていません。 ${ext(b,'元の論文')}`}
+function credit(){const m=G.meta;if(!m)return'';const d=G.val(m,'schema:description'),c=G.val(m,'schema:creditText');return`<h3>このデータについて</h3>${d?`<p>${esc(d)}</p>`:''}${c?`<p>出典：${esc(c)}</p>`:''}${G.ids(m,'schema:isBasedOn').filter(web).flatMap(u=>G.ids(u,'schema:license').filter(web)).map(u=>`<p>${ext(u,'元の論文のライセンス')}</p>`).join('')}`}
+function load(ttl){try{const g=model(ttl);if(![...g.N.values()].some(n=>n.k==='act'))throw Error('HisRePOntoの研究活動（Collectingなど）が見つかりません。');G=g;sel=null;$('q').value='';$('hits').hidden=true;about();setView(view);panel();return true}catch(e){$('panel').innerHTML=`<p class="err">読み込めませんでした。</p><p>${esc(e.message)}</p>`+(G?'<button class="back" data-go="">前のデータに戻る</button>':'');return false}}
+
+const DS=[...document.querySelectorAll('script[type="text/turtle"]')];
+$('ds').innerHTML=DS.map((d,i)=>`<option value="${i}">${esc(d.dataset.t)}</option>`).join('');
+$('ds').onchange=e=>load(DS[e.target.value].textContent);
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();if(load(t)){DS.push({textContent:t});$('ds').add(new Option(f.name,DS.length-1,true,true))}e.target.value=''};
+$('view').onclick=e=>{const v=e.target.dataset.v;if(v&&G){setView(v);panel()}};
+$('dir').onclick=e=>{const d=e.target.dataset.d;if(!d||!G)return;dir=d;for(const b of $('dir').children)b.setAttribute('aria-pressed',b.dataset.d===d);draw();panel()};
+for(const i of ['tools','who'])$(i).onchange=()=>{if(!G)return;if(sel&&!visible().some(n=>n.id===sel)){sel=null;panel()}layout();draw()};
+$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('zf').onclick=fit;
+$('panel').onclick=e=>{const b=e.target.closest('[data-go]');if(b&&G)go(b.dataset.go,true)};
+$('q').oninput=()=>{const t=$('q').value.trim().toLowerCase(),h=$('hits');if(!t||!G){h.hidden=true;return}
+  const l=[...G.N.values()].filter(n=>(n.tx+' '+(n.lb||'')+' '+short(n.id)).toLowerCase().includes(t));h.hidden=false;h.innerHTML=l.map(n=>item(n.id)).join('')||'<p class="why">一致する要素はありません。</p>'};
+$('hits').onclick=e=>{const b=e.target.closest('[data-go]');if(b){$('hits').hidden=true;go(b.dataset.go,true)}};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&G){if(!$('hits').hidden)$('hits').hidden=true;else go(null)}});
+addEventListener('pointerdown',e=>{if(!e.target.closest('.find'))$('hits').hidden=true});
+{const s=$('s'),pt=new Map();let moved=0,down=null;
+  s.onwheel=e=>{e.preventDefault();const b=s.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0025),e.clientX-b.left,e.clientY-b.top)};
+  s.onpointerdown=e=>{pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1){moved=0;down=e.target}s.setPointerCapture(e.pointerId);$('tip').hidden=true};
+  s.onpointermove=e=>{const b=s.getBoundingClientRect(),o=pt.get(e.pointerId);
+    if(!o){const g=e.target.closest('.n'),t=$('tip');if(!g){t.hidden=true;hot=null;return}
+      const id=g.dataset.id;if(id!==hot){hot=id;const c=G.C.find(c=>c.id===id),n=G.N.get(id);t.innerHTML=c?`<b>${esc(CT[c.t]?.[0]||c.t)}</b>${esc(c.why||'')}`:`<b>${kindOf(n)}</b>${esc(n.lb&&n.k==='src'?n.lb:n.tx)}`}
+      t.hidden=false;const x=e.clientX-b.left,y=e.clientY-b.top;t.style.left=Math.max(4,Math.min(x+14,b.width-t.offsetWidth-4))+'px';t.style.top=(y+18+t.offsetHeight>b.height?Math.max(4,y-t.offsetHeight-12):y+18)+'px';return}
+    const dx=e.clientX-o[0],dy=e.clientY-o[1];
+    if(pt.size===2){const q=[...pt].find(a=>a[0]!==e.pointerId)[1],d0=Math.hypot(o[0]-q[0],o[1]-q[1]),d1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);pt.set(e.pointerId,[e.clientX,e.clientY]);moved=99;if(d0)zoom(d1/d0,(e.clientX+q[0])/2-b.left,(e.clientY+q[1])/2-b.top);return}
+    moved+=Math.abs(dx)+Math.abs(dy);pt.set(e.pointerId,[e.clientX,e.clientY]);if(moved>5){s.classList.add('drag');if(Z.k>1||Z.j>1){if(Z.k>1)Z.x+=dx;if(Z.j>1)Z.y+=dy;clamp();draw()}}};
+  const up=e=>{if(!pt.delete(e.pointerId))return;s.classList.remove('drag');if(e.type==='pointercancel'||moved>5||pt.size||!G)return;
+    const n=down?.closest?.('.n'),h=down?.closest?.('[data-b]');
+    if(n)go(n.dataset.id===sel?null:n.dataset.id);
+    else if(h){const b=L.bands[h.dataset.b],k=Math.max(1,Math.min(14,L.cols/(b.w+.4)));const m=Math.max(...[...L.P.values()].filter(p=>p.m&&p.x*L.cols>b.i&&p.x*L.cols<b.i+b.w).map(p=>p.m)),j=Math.max(1,44*m/(s.clientHeight-116-L.lanes.length*48));Z={k,j,x:s.clientWidth/2-8-(b.i+b.w/2)/L.cols*(s.clientWidth-16)*k,y:0};clamp();draw()}
+    else if(sel)go(null)};
+  s.onpointerup=up;s.onpointercancel=up;s.onpointerleave=()=>{$('tip').hidden=true;hot=null}}
+const ro=new ResizeObserver(()=>{if(G){clamp();draw()}});ro.observe($('s'));
+if(window.N3)load(DS[0].textContent);else $('panel').innerHTML='<p class="err">RDFの読み込みに必要なライブラリ（N3.js）を取得できませんでした。</p><p>vendorフォルダがindex.htmlと同じ場所にあるか確認して、ページを再読み込みしてください。</p>';
+}
+</script>
+</body>
+</html>
