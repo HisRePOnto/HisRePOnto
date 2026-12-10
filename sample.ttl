@@ -14,8 +14,8 @@
 
 :pr0001 a hisrepo:Problematizing ;
     prov:wasAssociatedWith :p0001 ;
-    prov:startedAtTime "2019-04"^^xsd:dateTime ;
-    prov:endedAtTime "2019-05"^^xsd:dateTime ;
+    prov:startedAtTime "2019-04-01T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2019-05-31T23:59:59"^^xsd:dateTime ;
     prov:used :s0002 .
 
 :q0001 a hisrepo:Question ;
@@ -32,19 +32,19 @@
     prov:wasGeneratedBy :pr0002 .
 
 :col0001 a hisrepo:Collecting ;
-    schema:description "東京大学綜合図書館での資料調査（2024年5月）"^^xsd:string ;
+    schema:description "東京大学総合図書館での資料調査（2019年7–12月）"^^xsd:string ;
     prov:wasAssociatedWith :p0001 ;
     prov:used :q0002 ;
-    prov:startedAtTime "2019-07"^^xsd:dateTime ;
-    prov:endedAtTime "2019-12"^^xsd:dateTime ;
+    prov:startedAtTime "2019-07-01T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2019-12-31T23:59:59"^^xsd:dateTime ;
     prov:atLocation <https://www.lib.u-tokyo.ac.jp/ja/library/general> .
 
 :col0002 a hisrepo:Collecting ;
     schema:description "ハイデルベルク碑文データベースを用いた史料収集"^^xsd:string ;
     prov:wasAssociatedWith :p0001 ;
     prov:used :q0002 ;
-    prov:startedAtTime "2020-01"^^xsd:dateTime ;
-    prov:endedAtTime "2020-06"^^xsd:dateTime ;
+    prov:startedAtTime "2020-01-01T00:00:00"^^xsd:dateTime ;
+    prov:endedAtTime "2020-06-30T23:59:59"^^xsd:dateTime ;
     prov:atLocation <https://edh.ub.uni-heidelberg.de/> .
 
 :c0002 a prov:Collection ;
@@ -52,12 +52,12 @@
     prov:hadMember :s0003, :s0004 .
 
 :s0003 a hisrepo:PrimarySource ;
-    schema:type "Inscription"^^xsd:string ;
+    dc:type "Inscription"^^xsd:string ;
     rdfs:label "CIL 12, 594"^^xsd:string ;
     dc:source <https://edh.ub.uni-heidelberg.de/edh/inschrift/HD047633/xml> .
 
 :s0004 a hisrepo:PrimarySource ;
-    schema:type "Inscription"^^xsd:string ;
+    dc:type "Inscription"^^xsd:string ;
     rdfs:label "CIL 12, 1783"^^xsd:string .
 
 :se0001 a hisrepo:SourceEditing ;

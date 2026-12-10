@@ -7,7 +7,7 @@
 @prefix hico: <http://purl.org/emmedi/hico/> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix schema: <https://schema.org/> .
+@prefix schema: <http://schema.org/> .
 @base <https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#> .
 
 <https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl> rdf:type owl:Ontology .
@@ -21,7 +21,7 @@ cito:cites rdf:type owl:ObjectProperty .
 
 
 ###  http://schema.org/citation
-<http://schema.org/citation> rdf:type owl:ObjectProperty .
+schema:citation rdf:type owl:ObjectProperty .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#citing
@@ -29,36 +29,42 @@ cito:cites rdf:type owl:ObjectProperty .
         rdfs:subPropertyOf cito:cites ;
         rdfs:domain prov:Activity ;
         rdfs:range :Source ;
-        rdfs:comment "This represents the sources cited in the process of certain research 'Activity.' The difference from cito:cites is that this property is not attached to the Entity (ex. schema:CreativeWork, prov:Enitty) but to  to the Activity." .
+        rdfs:comment "This represents the sources cited in the process of certain research 'Activity.' The difference from cito:cites is that this property is not attached to the Entity (ex. schema:CreativeWork, prov:Entity) but to the Activity." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#hasNarratFormat
 :hasNarratFormat rdf:type owl:ObjectProperty ;
                  rdfs:domain :Narrating ;
-                 rdfs:comment "hasNarratFormat pecifies the medium of historical narrative. For example, schema:ScholarlyArticle, schema:Book, etc." .
+                 rdfs:comment "hasNarratFormat specifies the medium of historical narrative. For example, schema:ScholarlyArticle, schema:Book, etc." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#satisfies
 :satisfies rdf:type owl:ObjectProperty ;
            rdfs:domain :HistoricalDescription ;
            rdfs:range :Question ;
-           rdfs:comment "Relates a 'HistoricalDescription' to a 'Question' if the former responds to the latter posed in the ‘Problematization’ process." .
+           rdfs:comment "Relates a 'HistoricalDescription' to a 'Question' if the former responds to the latter posed in the 'Problematizing' process." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#source
 :source rdf:type owl:ObjectProperty ;
         rdfs:domain :Colligation ;
-        rdfs:range :HistoricalDescription ,
-                   :HistoricalKnowledge ;
-        rdfs:comment "This specifies a 'HistoricalKnowledge' or 'HistoricalDescription' instance refered to in the 'Colligating' process." .
+        rdfs:range [ rdf:type owl:Class ;
+                     owl:unionOf ( :HistoricalDescription
+                                   :HistoricalKnowledge
+                                 )
+                   ] ;
+        rdfs:comment "This specifies the 'HistoricalKnowledge' or 'HistoricalDescription' instance that serves as the starting point of the relationship represented by a 'Colligation'. Its specific role depends on the 'ColligationType'." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#target
 :target rdf:type owl:ObjectProperty ;
         rdfs:domain :Colligation ;
-        rdfs:range :HistoricalDescription ,
-                   :HistoricalKnowledge ;
-        rdfs:comment "This specifies a 'HistoricalKnowledge' or 'HistoricalDescription' instance refered to in the 'Colligating' process." .
+        rdfs:range [ rdf:type owl:Class ;
+                     owl:unionOf ( :HistoricalDescription
+                                   :HistoricalKnowledge
+                                 )
+                   ] ;
+        rdfs:comment "This specifies the 'HistoricalKnowledge' or 'HistoricalDescription' instance that serves as the end point of the relationship represented by a 'Colligation'. Its specific role depends on the 'ColligationType'." .
 
 
 #################################################################
@@ -67,13 +73,13 @@ cito:cites rdf:type owl:ObjectProperty .
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#appliedAlgorithm
 :appliedAlgorithm rdf:type owl:DatatypeProperty ;
-                  rdfs:domain :Collecting ;
+                  rdfs:domain prov:Activity ;
                   rdfs:comment "This specifies a specific algorithm used in the research process." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#appliedMethod
 :appliedMethod rdf:type owl:DatatypeProperty ;
-               rdfs:domain :Collecting ;
+               rdfs:domain prov:Activity ;
                rdfs:comment "This specifies a specific method used in the research process either historiographical or technical." .
 
 
@@ -81,7 +87,7 @@ cito:cites rdf:type owl:ObjectProperty .
 :interpretation rdf:type owl:DatatypeProperty ;
                 rdfs:domain :Colligation ;
                 rdfs:range xsd:string ;
-                rdfs:comment "This represents sholar's interpretation given in the 'Colligating' process." .
+                rdfs:comment "This represents a scholar's interpretation given in the 'Colligating' process." .
 
 
 #################################################################
@@ -133,13 +139,13 @@ prov:SoftwareAgent rdf:type owl:Class ;
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Collecting
 :Collecting rdf:type owl:Class ;
             rdfs:subClassOf prov:Activity ;
-            rdfs:comment "Collecting represents the act of ‘collecting’ material and its contexts in the process of historical research." .
+            rdfs:comment "Collecting represents the act of 'collecting' material and its contexts in the process of historical research." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Colligating
 :Colligating rdf:type owl:Class ;
              rdfs:subClassOf :Interpreting ;
-             rdfs:comment "This class represents the interpretive act in historical research, which is the ‘synthesis’ of knowledge extracted from sources. For example, it represents the process of finding causal relationships between several facts and creating new historical knowledge." .
+             rdfs:comment "This class represents the interpretive act in historical research, which is the 'synthesis' of knowledge extracted from sources. For example, it represents the process of finding causal relationships between several facts and creating new historical knowledge." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Colligation
@@ -150,7 +156,7 @@ prov:SoftwareAgent rdf:type owl:Class ;
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#ColligationType
 :ColligationType rdf:type owl:Class ;
-                 rdfs:comment "Colligation type specifies the type of logical relations between historical knowledge or historical narratives that are generated in the process of Colligating. Instances of this class will be added to 'Colligation' instance by 'schema:additionalType'." .
+                 rdfs:comment "Colligation type specifies the type of logical relations between historical knowledge or historical narratives that are generated in the process of Colligating. Subclasses of this class are assigned to a 'Colligation' instance by 'schema:additionalType'." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Enables
@@ -165,29 +171,35 @@ prov:SoftwareAgent rdf:type owl:Class ;
             rdfs:comment "This class represents the interpretive act in historical research, which is the extraction of specific knowledge from sources. Examples include annotations on place names, people and events." .
 
 
+###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Hence
+:Hence rdf:type owl:Class ;
+       rdfs:subClassOf :ColligationType ;
+       rdfs:comment "This represents an inferential relationship in which one fact or description serves as the grounds for concluding another. The grounds are described by the source property and the conclusion by the target property." .
+
+
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#HistoricalDescription
 :HistoricalDescription rdf:type owl:Class ;
                        rdfs:subClassOf prov:Entity ;
-                       rdfs:comment "This class represents ‘historical description’ generated by synthesising and abstracting ‘historical knowledge’ through logical and causal relationships." .
+                       rdfs:comment "This class represents 'historical description' generated by synthesizing and abstracting 'historical knowledge' through logical and causal relationships." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#HistoricalKnowledge
 :HistoricalKnowledge rdf:type owl:Class ;
                      rdfs:subClassOf prov:Entity ;
-                     rdfs:comment "This class represents ‘historical knowledge’ extracted directly from sources. Specifically, it is assumed to include events described in the material." .
+                     rdfs:comment "This class represents 'historical knowledge' extracted directly from sources. Specifically, it is assumed to include events described in the material." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Interpreting
 :Interpreting rdf:type owl:Class ;
               rdfs:subClassOf hico:InterpretationAct ,
                               prov:Activity ;
-              rdfs:comment "Interpreting means the interpretation act in the process of historical research. Specifically, it includes the processes of revising and editing sources, extracting knowledge and synthesising knowledge." .
+              rdfs:comment "Interpreting means the interpretation act in the process of historical research. Specifically, it includes the processes of revising and editing sources, extracting knowledge and synthesizing knowledge." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Narrating
 :Narrating rdf:type owl:Class ;
            rdfs:subClassOf prov:Activity ;
-           rdfs:comment "This class represents the act of ‘narrating’ in the process of historical research and can be assigned information such as narrative form and narrative medium." .
+           rdfs:comment "This class represents the act of 'narrating' in the process of historical research and can be assigned information such as narrative form and narrative medium." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#PrimarySource
@@ -199,13 +211,13 @@ prov:SoftwareAgent rdf:type owl:Class ;
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Problematizing
 :Problematizing rdf:type owl:Class ;
                 rdfs:subClassOf prov:Activity ;
-                rdfs:comment "This class represents the act of ‘problematizing’ in the process of historical research and describes the sources and other information referred to in the process." .
+                rdfs:comment "This class represents the act of 'problematizing' in the process of historical research and describes the sources and other information referred to in the process." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Question
 :Question rdf:type owl:Class ;
           rdfs:subClassOf prov:Entity ;
-          rdfs:comment "This class represents the ‘question’ set by the ‘problematizing’ act as an entity." .
+          rdfs:comment "This class represents the 'question' set by the 'problematizing' act as an entity." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#SecondarySource
@@ -217,7 +229,7 @@ prov:SoftwareAgent rdf:type owl:Class ;
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#Source
 :Source rdf:type owl:Class ;
         rdfs:subClassOf prov:Entity ;
-        rdfs:comment "Source here includes both primary and secondary as sub classes." .
+        rdfs:comment "Source here includes both primary and secondary as subclasses." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#SourceEditing
