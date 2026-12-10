@@ -194,7 +194,7 @@
 
 :narrat0001 a hisrepo:Narrating ;
     schema:inLanguage "ja"^^xsd:language ;
-    hisrepo:hasNarratFormat schema:ScholarlyArticle ;
+    hisrepo:hasNarrativeFormat schema:ScholarlyArticle ;
     prov:wasAssociatedWith :p0001 ;
     prov:used :hd0004 ;
     prov:generated <https://cir.nii.ac.jp/crid/1010857593588688256> .

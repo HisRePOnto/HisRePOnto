@@ -32,10 +32,10 @@ schema:citation rdf:type owl:ObjectProperty .
         rdfs:comment "This represents the sources cited in the process of certain research 'Activity.' The difference from cito:cites is that this property is not attached to the Entity (ex. schema:CreativeWork, prov:Entity) but to the Activity." .
 
 
-###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#hasNarratFormat
-:hasNarratFormat rdf:type owl:ObjectProperty ;
-                 rdfs:domain :Narrating ;
-                 rdfs:comment "hasNarratFormat specifies the medium of historical narrative. For example, schema:ScholarlyArticle, schema:Book, etc." .
+###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#hasNarrativeFormat
+:hasNarrativeFormat rdf:type owl:ObjectProperty ;
+                    rdfs:domain :Narrating ;
+                    rdfs:comment "hasNarrativeFormat specifies the medium of historical narrative. For example, schema:ScholarlyArticle, schema:Book, etc." .
 
 
 ###  https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#satisfies
