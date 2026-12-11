@@ -8,9 +8,11 @@
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix schema: <http://schema.org/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
 @base <https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl#> .
 
-<https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl> rdf:type owl:Ontology .
+<https://github.com/HisRePOnto/HisRePOnto/blob/main/HisRePO.ttl> rdf:type owl:Ontology ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> .
 
 #################################################################
 #    Object Properties
